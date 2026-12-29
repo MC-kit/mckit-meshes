@@ -1,6 +1,6 @@
 [build-system]
 build-backend = "uv_build"
-requires = [ "uv-build>=0.12,<0.13" ]
+requires = [ "uv-build>=0.14,<0.15" ]
 
 [project]
 name = "mckit-meshes"
@@ -20,13 +20,14 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Topic :: Scientific/Engineering :: Physics",
 ]
 dependencies = [
   "cyclopts>=3.24",
   "eliot>=1.17.5",
   "matplotlib>=3.10.7", # TODO @dvp: move to optional deps (doctest needs this here)
-  "numpy>=2.4",
+  "numpy>=2.5",
   "pyevtk>=1.4",
   "rich>=15",
   "toolz>=0.11",
@@ -36,8 +37,6 @@ name = "dvp2015"
 email = "dmitri_portnov@yahoo.com"
 [project.optional-dependencies]
 plot = [
-  "jupyterlab>=4.4.10",
-  "jupytext>=1.18.1",
   "matplotlib>=3.10.7",
   "seaborn>=0.13.2",
 ]
@@ -70,25 +69,32 @@ docs = [
   "sphinx-autodoc-typehints>=3.10",
   "sphinx-togglebutton>=0.4",
 ]
-analyze = [ "jupyterlab>=4.5", "jupytext>=1.19" ]
-lint = [ "pylint", "pylint-per-file-ignores" ]
-mypy = [ "mypy>=1.2", "pep8-naming>=0.12.1", "types-setuptools>=80.9.0.20250529" ]
-pre_commit = [
-  "pre-commit>=4.3",
-  { include-group = "ruff" },
+analyze = [
+  "duckdb>=1.5.5",
+  "marimo>=0.23.14",
+  "polars>=2",
+  "pyarrow>=26",
+  "rich>=15",
+  "sqlglot>=30",
 ]
-pyright = [ "pyright>=1.1.406" ]
+mypy = [ "mypy>=1.2", "pep8-naming>=0.12.1", "types-setuptools>=80.9.0.20250529" ]
+prek = [
+  "prek>=0.5.12",
+]
+pylint = [
+  "pylint",
+]
 ruff = [ "ruff>=0.0.259" ]
 style = [
   "basedpyright>=1.39.9",
   "pyrefly>=1.1.1",
-  "ty>=0.0.70",
-  { include-group = "lint" },
   { include-group = "mypy" },
-  { include-group = "pre_commit" },
-  { include-group = "pyright" },
+  { include-group = "prek" },
+  { include-group = "pylint" },
   { include-group = "ruff" },
+  { include-group = "ty" },
 ]
+ty = [ "ty>=0.0.84" ]
 typeguard = [ "typeguard>=4.5" ]
 
 [tool.mypy]
@@ -143,43 +149,38 @@ module = [ "tomllib" ]
 allow_redefinition = true
 disable_error_code = "no-redef"
 
-[tool.coverage]
 [tool.coverage.paths]
 source = [ "src" ]
 [tool.coverage.report]
+fail_under = 80  # TODO dvp: increase limit to 100 with code maturing
+omit = [ "**/__init__.py", "**/types.py" ]
 exclude_lines = [
   "def __repr__",
   "if __name__ == .__main__.:",
   "if 0:",
-  "if TYPE_CHECKING:",
   "if self.debug",
+  "if TYPE_CHECKING:",
   "pragma: no cover",
   "raise AssertionError",
   "raise NotImplementedError",
 ]
-fail_under = 80  # TODO dvp: increase limit to 100 with code maturing
-ignore_errors = true
-omit = [ "**/__init__.py", "**/types.py", "*_tab.py" ]
-show_missing = true
 skip_covered = true
+show_missing = true
 sort = "Cover"
+ignore_errors = true
+# Coverage
 [tool.coverage.run]
-branch = true
-omit = [ "**/__init__.py", "*_tab.py", "tools/*.py", "**/plot/*.py" ]
-parallel = true
 source = [ "src" ]
+omit = [ "**/__init__.py", "tools/*.py", "**/plot/*.py" ]
+branch = true
+parallel = true
 
 [tool.marimo.runtime]
-pythonpath = [ "notebooks", "notebooks/common" ]
+pythonpath = [ "notebooks", "notebooks/nb_common" ]
 
 [tool.xdoctest]
 options = ""
 quiet = true
-
-[tool.jupytext]
-# https://jupytext.readthedocs.io/en/latest/config.html
-# Pair ipynb notebooks to py:percent text notebooks
-formats = "ipynb,py:percent"
 
 [tool.creosote]
 deps-file = "pyproject.toml"
@@ -188,5 +189,5 @@ sections = [ "project.dependencies" ]
 venvs = [ ".venv" ]
 
 [tool.rstcheck]
+ignore_messages = '(Unknown directive type \"cyclopts|todo|(auto(module|class|function))\"\.)'
 report_level = "ERROR"
-ignore_messages = '(Unknown directive type "(todo.*|automodule)".$)'

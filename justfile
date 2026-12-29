@@ -16,11 +16,12 @@ alias t := test
 alias c := check
 set dotenv-load
 
-default_python := "3.14"
-TITLE := `uv version`
-VERSION := `uv version --short`
+default_python := "3.15"
+export TITLE := `uv version`
+export VERSION := `uv version --short`
 log := "warn"
 export JUST_LOG := log
+export HOST := "$(hostname)"
 
 @_default:
     just --list
@@ -32,8 +33,8 @@ export JUST_LOG := log
 
 # create venv, if not exists
 [group('dev')]
-@venv:
-    [ -d .venv ] || uv venv --python {{ default_python }}
+@venv *args=f"--python {{default_python}}":
+    {{ if path_exists(".venv") == "true" { "echo '.venv already exists'" } else { "uv venv " + args } }}
 
 # build package
 [group('dev')]
@@ -45,46 +46,14 @@ export JUST_LOG := log
 @check-dist: build
     uvx twine check dist/*
 
+# platform-specific clean commands
+_clean_windows := "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue .cache,.eggs,.mypy_cache,.pytest_cache,.ruff_cache,.venv,_build,build,dist,docs/_build,htmlcov; Get-ChildItem -Recurse -Directory -Filter __pycache__ -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; Get-ChildItem src/mckit -Recurse -File -Include *.so,*.so.*,*.dll,*.dylib -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue; Get-ChildItem -Recurse -File -Filter *.puml -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue"
+_clean_unix := 'rm -rf .cache .eggs .mypy_cache .pytest_cache .ruff_cache .venv _build build dist docs/_build htmlcov; find . -type d -name __pycache__ -prune -exec rm -rf {} +; find src/mckit -type f \( -name "*.so" -o -name "*.so.*" -o -name "*.dll" -o -name "*.dylib" \) -delete; find . -type f -name "*.puml" -delete'
+
 # clean reproducible files
 [group('dev')]
 @clean:
-    #!/bin/bash
-    dirs_to_clean=(
-        ".benchmarks"
-        ".cache"
-        ".eggs"
-        ".mypy_cache"
-        ".pytest_cache"
-        ".ruff_cache"
-        ".venv"
-        "_build"
-        "build"
-        "dist"
-        "docs/_build"
-        "htmlcov"
-    )
-    for d in "${dirs_to_clean[@]}"; do
-       [ -d "$d" ] && echo "removing $d" && rm -fr "$d" 
-    done
-    dirs_to_clean=(
-        "__pycache__"
-    )
-    for d in "${dirs_to_clean[@]}"; do
-        find . -type d -wholename "$d" -exec rm -rf {} +
-    done
-    files_to_clean=(
-        "*.so"
-        "*.so.*"
-        "*.dll"
-        "*.dylib"
-    )
-    for f in "${files_to_clean[@]}"; do
-        find src/mckit -type f -name "$f" -exec rm -f {} +
-    done
-    # pixi clean
-    coverage erase
-    #pyreverse files
-    find . -type f -name "*.puml" -delete
+    {{ if os_family() == "windows" { _clean_windows } else { _clean_unix } }}
 
 # install package
 [group('dev')]
@@ -97,11 +66,11 @@ export JUST_LOG := log
 
 # Check style and test
 [group('dev')]
-@check: pre-commit test
+@check: prek test
 
 # Check style includeing mypy and pylint and test
 [group('dev')]
-@check-full: check ty basedpyright pyrefly pylint
+@check-full: check ty pyright pyrefly pylint
 
 # Bump project version
 [group('dev')]
@@ -112,14 +81,14 @@ export JUST_LOG := log
 # update tools
 [group('dev')]
 @up-tools:
-    pre-commit autoupdate
-    pre-commit run -a 
+    uv run --group prek prek autoupdate
+    uv run --group prek prek run -a 
 
 # update dependencies
 [group('dev')]
 @up:
-    uv sync --upgrade --all-extras
-    pre-commit run -a 
+    uv sync --upgrade --all-extras --dev
+    prek run -a 
     pytest
 
 # show dependencies
@@ -165,13 +134,13 @@ export JUST_LOG := log
 # coverage to html
 [group('test')]
 @coverage-html:
-    uv run --no-dev --group test pytest --cov --cov-report html:htmlcov
+    -uv run --no-dev --group test pytest --cov --cov-report html:htmlcov
     open htmlcov/index.html
 
 # check correct typing at runtime
 [group('test')]
-typeguard *args:
-    @uv run --no-dev --group test --group typeguard pytest --typeguard-packages=src {{ args }}
+@typeguard *args:
+    uv run --no-dev --group test --group typeguard pytest --typeguard-packages=src {{ args }}
 
 # ruff check and format
 [group('style')]
@@ -179,10 +148,10 @@ typeguard *args:
     ruff check --fix src tests
     ruff format src tests
 
-# Run pre-commit on all files
+# Run prek on all files
 [group('style')]
-@pre-commit:
-    uv run --no-dev --group pre-commit pre-commit run --show-diff-on-failure --color=always --all-files
+@prek:
+    uv run --no-dev --group prek prek run --show-diff-on-failure --color=always --all-files
 
 # Run mypy
 [group('style')]
@@ -191,19 +160,15 @@ typeguard *args:
 
 [group('style')]
 @pylint:
-    uv run --no-dev --group lint pylint --recursive=y --output-format colorized src tests
+    uv run --no-dev --group pylint pylint --recursive=y --output-format colorized src tests
+
+# Check typing with ty
+[group('style')]
+@ty:
+    uv run --no-dev --group ty ty check
 
 [group('style')]
 @pyright:
-    uv run --no-dev --group pyright pyright src tests
-
-# Lint with ty
-[group('style')]
-@ty:
-    uv run --no-dev --group style ty check 
-
-[group('style')]
-@basedpyright:
     basedpyright
 
 [group('style')]
@@ -213,12 +178,12 @@ typeguard *args:
 # Draw UML diagrams
 [group('style')]
 @pyreverse:
-    uv run --no-dev --group lint pyreverse --project mckit-nuclides --colorized --output puml --output-directory .pyreverse --ignore data --source-roots src/**/*.py
+    uv run --no-dev --group pylint pyreverse --project mckit-nuclides --colorized --output puml --output-directory .pyreverse --ignore data --source-roots src/**/*.py
 
 # Find code duplicates
 [group('style')]
 @symilar:
-    uv run --no-dev --group lint symilar src/**/*.py
+    uv run --no-dev --group pylint symilar src/**/*.py
 
 # Check rst-texts
 [group('docs')]

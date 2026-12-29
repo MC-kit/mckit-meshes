@@ -1,4 +1,4 @@
-target-version = "py313"
+target-version = "py312"
 line-length = 100
 src = [ "src", "tests" ]
 exclude = [
@@ -77,6 +77,7 @@ ignore = [
   "TD004",   # Missing colon in TODO
   "TRY003",  #  Avoid specifying long messages outside the exception class
 ]
+# preview = true
 
 [lint.per-file-ignores]
 "benchmarks/*" = ["S101"]

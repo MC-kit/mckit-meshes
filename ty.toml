@@ -5,4 +5,8 @@ include = [ "src" ]
 output-format = "concise"
 
 [rules]
-unresolved-import = "ignore"
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "warn"
+unsound-return = "error"
+import-not-found = "ignore"
