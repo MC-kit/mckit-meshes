@@ -271,11 +271,11 @@ class WgtMesh:
         _nfy = self.jbins.size - 1
         _nfz = self.kbins.size - 1
         _x0, _y0, _z0 = self.origin
-        _nfmx, _xm = gs.compute_intervals_and_coarse_bins(self.ibins)
+        _nfmx, _xm = gs.compute_intervals_and_coarse_bins(self.ibins.tolist())
         _ncx = len(_nfmx)
-        _nfmy, _ym = gs.compute_intervals_and_coarse_bins(self.jbins)
+        _nfmy, _ym = gs.compute_intervals_and_coarse_bins(self.jbins.tolist())
         _ncy = len(_nfmy)
-        _nfmz, _zm = gs.compute_intervals_and_coarse_bins(self.kbins)
+        _nfmz, _zm = gs.compute_intervals_and_coarse_bins(self.kbins.tolist())
         _ncz = len(_nfmz)
         _nwg = 1
         _data = [_nfx, _nfy, _nfz, _x0, _y0, _z0, _ncx, _ncy, _ncz]
@@ -635,12 +635,12 @@ def prepare_probabilities_and_nps(_nps: int, _weights: np.ndarray) -> tuple[np.n
     return nps_array, probabilities
 
 
-def produce_strings(stream, format_spec) -> list[str]:
+def produce_strings(stream: Iterable[object], format_spec: str) -> list[str]:
     data = []
-    for i in range(len(stream)):
+    for i, item in enumerate(stream):
         if i % 6 == 0:
             data.append("\n")
-        data.append(format_spec.format(stream[i]))
+        data.append(format_spec.format(item))
     return data
 
 
@@ -694,7 +694,14 @@ def parse_coordinates(inp: list[str]) -> np.ndarray:
     return np.fromiter(iter_over_fine_mesh(iter_over_coarse_mesh()), dtype=float)
 
 
-def make_geometry_spec(ibins, jbins, kbins, origin=None, axs=None, vec=None) -> GeometrySpec:
+def make_geometry_spec(
+    ibins: ArrayLike,
+    jbins: ArrayLike,
+    kbins: ArrayLike,
+    origin: ArrayLike | None = None,
+    axs: ArrayLike | None = None,
+    vec: ArrayLike | None = None,
+) -> GeometrySpec:
     """Make Cartesian or Cylinder geometry specification from with given parameters.
 
     The parameters are converted to numpy arrays.
@@ -726,11 +733,12 @@ def make_geometry_spec(ibins, jbins, kbins, origin=None, axs=None, vec=None) -> 
             raise ValueError(msg)
         return geometry_spec
     axs, vec = map(np.asarray, [axs, vec])
+    cylinder_origin = gs.as_float_array(origin) if origin is not None else gs.ZERO_ORIGIN
     return gs.CylinderGeometrySpec(
         ibins,
         jbins,
         kbins,
-        origin=origin,
+        origin=cylinder_origin,
         axs=axs,
         vec=vec,
     )

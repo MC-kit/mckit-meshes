@@ -79,6 +79,8 @@ def add(
                     if not _sum.is_equal_by_geometry(mesh):
                         msg = f"Mesh {npz} is not compatible by geometry with previous ones."
                         raise ValueError(msg)
+                    assert data is not None
+                    assert errors is not None
                     data += mesh.data
                     errors += np.power(mesh.data * mesh.errors, 2)
                     if totals is not None and mesh.totals is not None:

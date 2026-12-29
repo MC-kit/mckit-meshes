@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 
 
 def cartesian_product(
-    *arrays: Collection,
-    aggregator: Callable = np.array,
+    *arrays: Collection[Any],
+    aggregator: Callable[..., Any] = np.array,
     **kw: Any,  # noqa: ANN401
 ) -> NDArray:
     """Compute transformations of cartesian product of all the elements in arrays.

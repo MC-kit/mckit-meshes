@@ -121,7 +121,7 @@ def print_cols(
 
 
 def print_n(
-    words: Iterable,
+    words: Iterable[object],
     io: IO[str] = sys.stdout,
     indent: str = "",
     max_columns: int = 5,

@@ -79,7 +79,7 @@ def plot_ps_page(
     setup_axes_strategy: SetupAxesStrategyType | None = None,
 ) -> None:
     coll = collections.LineCollection(
-        page.lines,
+        list(page.lines),
         colors="xkcd:blue green",
         facecolors="xkcd:pale green",
         linestyles="solid",

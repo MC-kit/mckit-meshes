@@ -232,11 +232,12 @@ def rebin_nd(
 
 
 def rebin_spec_composer(
-    bins_seq,
-    new_bins_seq,
-    axes=None,
-    grouped_flags=None,
-) -> Iterable[tuple[NDArray, NDArray, NDArray, NDArray]]:
+    bins_seq: Sequence[NDArray],
+    new_bins_seq: Sequence[NDArray],
+    axes: Iterable[int] | None = None,
+    *,
+    grouped_flags: bool | Iterable[bool] | None = None,
+) -> Iterable[tuple[NDArray, NDArray, int, bool]]:
     """Compose rebin_spec parameter.
 
     See also :py:func:`mckit_meshes.utils.rebin.rebin_nd` with reasonable defaults
@@ -366,7 +367,7 @@ def shrink_1d(
 
 def shrink_nd(
     a: np.ndarray,
-    trim_spec: Iterable[tuple[np.ndarray, float, float, int]],
+    trim_spec: Iterable[tuple[np.ndarray, float | None, float | None, int]],
     *,
     assume_sorted: bool = False,
 ) -> tuple[list[np.ndarray] | None, np.ndarray]:
@@ -401,11 +402,11 @@ def shrink_nd(
 
 
 def trim_spec_composer(
-    bins_seq,
-    lefts=None,
-    rights=None,
-    axes=None,
-) -> Iterable[tuple[NDArray, float, float, int]]:
+    bins_seq: Sequence[NDArray],
+    lefts: Iterable[float | None] | None = None,
+    rights: Iterable[float | None] | None = None,
+    axes: Iterable[int] | None = None,
+) -> Iterable[tuple[NDArray, float | None, float | None, int]]:
     """Compose trim_spec parameter to sequence.
 
     :func:`mckit_meshes.utils.rebin.trim_nd` with

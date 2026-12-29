@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, TextIO, cast
+from typing import TYPE_CHECKING, Any, Literal, TextIO, cast
 
 import logging
 
@@ -116,26 +116,26 @@ class FMesh:
         self.bins["Y"] = self._y = geometry_spec.jbins
         self.bins["Z"] = self._z = geometry_spec.kbins
         self.bins["E"] = self._e = np.asarray(ebins)
-        self.data = np.asarray(data, dtype=float)
-        self.errors = np.asarray(errors, dtype=float)
+        self.data = np.asarray(data, dtype=np.float64)
+        self.errors = np.asarray(errors, dtype=np.float64)
         if self._e.size > 2:
             if totals is None:
                 if totals_err is not None:
                     raise ValueError("totals are omitted but totals_err are provided")
-                self._totals: NDArray[np.floating] | None = np.sum(self.data, axis=0)
-                non_zero = self._totals > 0.0
-                self._totals_err: NDArray[np.floating] | None = np.zeros_like(
-                    self._totals, dtype=float
-                )
-                self._totals_err[non_zero] = (
+                totals = np.sum(self.data, axis=0)
+                non_zero = totals > 0.0
+                totals_err = np.zeros_like(totals, dtype=np.float64)
+                totals_err[non_zero] = (
                     np.sqrt(np.sum((self.errors * self.data) ** 2, axis=0))[non_zero]
-                    / self._totals[non_zero]
+                    / totals[non_zero]
                 )
+                self._totals: NDArray[np.float64] | None = totals
+                self._totals_err: NDArray[np.float64] | None = totals_err
             else:
                 if totals_err is None:
                     raise ValueError("totals are provided but totals_err are not")
-                self._totals = np.asarray(totals, dtype=float)
-                self._totals_err = np.asarray(totals_err, dtype=float)
+                self._totals = np.asarray(totals, dtype=np.float64)
+                self._totals_err = np.asarray(totals_err, dtype=np.float64)
         else:
             self._totals = None
             self._totals_err = None
@@ -253,7 +253,7 @@ class FMesh:
             return cast(
                 "float", self.totals_err[-1]
             )  # TODO dvp: assumes max energy bin is most representative, check usage
-        return self.errors[0, 0, 0, 0].item()
+        return cast("float", self.errors[0, 0, 0, 0].item())
 
     def check_attributes(self) -> None:
         """Check consistency of attributes."""
@@ -453,7 +453,7 @@ class FMesh:
 
         check_existing_file_strategy(filename)
 
-        kwd = {
+        kwd: dict[str, Any] = {
             "meta": np.array(
                 [FMesh.NPZ_MARK, FMesh.NPZ_FORMAT, self.name, self.kind],
                 dtype=np.uint32,
@@ -469,7 +469,7 @@ class FMesh:
         }
         if self.comment:
             kwd["comment"] = np.array(self.comment)
-        if self.is_cylinder:
+        if isinstance(self._geometry_spec, gc.CylinderGeometrySpec):
             kwd["origin"] = np.array(self._geometry_spec.origin)
             kwd["axis"] = np.array(self._geometry_spec.axs)
 
@@ -587,7 +587,10 @@ class FMesh:
         if self.has_multiple_energy_bins:
             name = data_name + " total"
             cell_data[name] = np.sum(self.data, axis=0)
-        return gridToVTK(filename, self.ibins, self.jbins, self.kbins, cellData=cell_data)
+        return cast(
+            "str",
+            gridToVTK(filename, self.ibins, self.jbins, self.kbins, cellData=cell_data),
+        )
 
     def save_2_mcnp_mesh(self, stream: TextIO) -> None:
         """Save this mesh in a file in a format of mcnp mesh tally textual representation.
@@ -750,8 +753,6 @@ class FMesh:
         new_bins_list, new_data = rebin.shrink_nd(self.data, iter(trim_spec), assume_sorted=True)
         _, new_errors = rebin.shrink_nd(self.errors, iter(trim_spec), assume_sorted=True)
 
-        assert all(np.array_equal(a, b) for a, b in zip(new_bins_list, _, strict=False))
-
         if new_bins_list is None:
             raise ValueError
 
@@ -768,6 +769,7 @@ class FMesh:
                 ),
             )
             _, new_totals = rebin.shrink_nd(self.totals, iter(totals_trim_spec), assume_sorted=True)
+            assert self.totals_err is not None
             _, new_totals_err = rebin.shrink_nd(
                 self.totals_err,
                 iter(totals_trim_spec),
@@ -1023,6 +1025,7 @@ def merge_tallies(
             ebins = t.e
         else:
             result_data += t.data * w
+            assert errors is not None
             errors += (t.errors * t.data * w) ** 2
             assert geometry_spec == t._geometry_spec
             if ebins is None:
@@ -1151,8 +1154,8 @@ def iter_meshtal(
                 if line.startswith("Cylinder"):
                     # retrieve cylinder origin and axis
                     part1, part2 = line.split(",")
-                    origin = np.fromiter(part1.split()[3:6], dtype=float)
-                    axis = np.fromiter(part2.split()[2:5], dtype=float)
+                    origin = np.fromiter(part1.split()[3:6], dtype=np.float64)
+                    axis = np.fromiter(part2.split()[2:5], dtype=np.float64)
                     ibins = np.array(
                         [
                             float(w)
@@ -1209,7 +1212,7 @@ def iter_meshtal(
                 spatial_bins_size = geometry_spec.bins_size
                 bins_size = spatial_bins_size * (ebins.size - 1)
 
-                data_items = np.fromiter(_iterate_bins(fid, bins_size), dtype=float)
+                data_items = np.fromiter(_iterate_bins(fid, bins_size), dtype=np.float64)
                 data_items = data_items.reshape(bins_size, 2)
                 shape = (ebins.size - 1, *geometry_spec.bins_shape)
                 data, error = data_items[:, 0].reshape(shape), data_items[:, 1].reshape(shape)
@@ -1236,7 +1239,9 @@ def iter_meshtal(
                             yield float(w)
 
                 if ebins.size > 2:  # Totals are not output if there's only one bin in energy domain
-                    totals_items = np.fromiter(_iterate_totals(fid, spatial_bins_size), dtype=float)
+                    totals_items = np.fromiter(
+                        _iterate_totals(fid, spatial_bins_size), dtype=np.float64
+                    )
                     totals_items = totals_items.reshape(spatial_bins_size, 2)
                     totals_shape = geometry_spec.bins_shape
                     totals = totals_items[:, 0].reshape(totals_shape)
